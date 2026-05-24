@@ -1,0 +1,1507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>✨ Flash & Flair Photo Booth</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --gold: #F5C842;
+    --hot-pink: #FF3D7F;
+    --deep: #0D0D1A;
+    --mid: #1A1A2E;
+    --surface: #22223A;
+    --glass: rgba(255,255,255,0.07);
+    --glass-border: rgba(255,255,255,0.13);
+    --text: #F0EDFF;
+    --muted: #9B9BB5;
+    --success: #3DFFB2;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--deep);
+    font-family: 'DM Sans', sans-serif;
+    color: var(--text);
+    height: 100dvh;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* ── SCREENS ── */
+  .screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: opacity .4s, transform .4s; }
+  .screen.hidden { opacity: 0; pointer-events: none; transform: scale(.97); }
+
+  /* ── WELCOME ── */
+  #welcome {
+    background: radial-gradient(ellipse 80% 60% at 50% 30%, #2a1060 0%, var(--deep) 70%);
+    gap: 28px;
+    text-align: center;
+    padding: 40px;
+  }
+  #welcome::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E") repeat;
+    pointer-events: none;
+  }
+  .logo-mark {
+    width: 90px; height: 90px;
+    background: linear-gradient(135deg, var(--hot-pink), var(--gold));
+    border-radius: 28px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 44px;
+    box-shadow: 0 0 60px rgba(255,61,127,.45);
+    position: relative;
+    animation: pulse-logo 3s ease-in-out infinite;
+  }
+  @keyframes pulse-logo { 0%,100%{box-shadow:0 0 60px rgba(255,61,127,.45)} 50%{box-shadow:0 0 100px rgba(255,61,127,.7), 0 0 40px rgba(245,200,66,.4)} }
+  .welcome-title { font-family: 'Playfair Display', serif; font-size: clamp(32px,7vw,54px); line-height: 1.1; }
+  .welcome-title em { color: var(--gold); font-style: italic; }
+  .welcome-sub { color: var(--muted); font-size: 16px; max-width: 320px; line-height: 1.6; }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--hot-pink), #c42070);
+    color: white; border: none; padding: 18px 48px;
+    border-radius: 100px; font-size: 18px; font-family: 'DM Sans', sans-serif;
+    font-weight: 600; cursor: pointer;
+    box-shadow: 0 8px 32px rgba(255,61,127,.4);
+    transition: transform .15s, box-shadow .15s;
+    letter-spacing: .3px;
+  }
+  .btn-primary:active { transform: scale(.96); box-shadow: 0 4px 16px rgba(255,61,127,.4); }
+  .feature-pills { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .pill {
+    background: var(--glass); border: 1px solid var(--glass-border);
+    border-radius: 100px; padding: 7px 15px; font-size: 13px; color: var(--muted);
+  }
+
+  /* ── BOOTH MAIN ── */
+  #booth {
+    flex-direction: row;
+    gap: 0;
+    align-items: stretch;
+    justify-content: stretch;
+    padding: 0;
+    background: var(--deep);
+  }
+
+  /* Camera area */
+  #camera-wrap {
+    flex: 1; position: relative; overflow: hidden; background: #000;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #canvas-preview { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
+
+  /* Frame overlay */
+  #frame-overlay {
+    position: absolute; inset: 0; pointer-events: none;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0;
+  }
+  #frame-overlay svg, #frame-overlay img { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  /* Sticker canvas */
+  #sticker-canvas-el { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+  /* Flash overlay */
+  #flash-overlay {
+    position: fixed; inset: 0; background: white;
+    opacity: 0; pointer-events: none; z-index: 999;
+    transition: opacity .05s;
+  }
+
+  /* Countdown */
+  #countdown {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Playfair Display', serif; font-size: 160px; color: white;
+    text-shadow: 0 0 60px rgba(255,61,127,.9), 0 4px 20px rgba(0,0,0,.5);
+    opacity: 0; pointer-events: none; z-index: 20;
+    animation: none;
+  }
+  #countdown.show { animation: countdown-pop .85s ease forwards; }
+  @keyframes countdown-pop {
+    0% { opacity:0; transform:scale(1.6); }
+    20% { opacity:1; transform:scale(1); }
+    80% { opacity:1; transform:scale(1); }
+    100% { opacity:0; transform:scale(.6); }
+  }
+
+  /* Top controls */
+  #top-bar {
+    position: absolute; top: 0; left: 0; right: 0;
+    padding: 14px 16px; display: flex; align-items: center; justify-content: space-between;
+    background: linear-gradient(to bottom, rgba(0,0,0,.6) 0%, transparent 100%);
+    z-index: 10;
+  }
+  .icon-btn {
+    width: 44px; height: 44px; border-radius: 50%;
+    background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.15);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; cursor: pointer; transition: background .2s, transform .15s;
+    color: white; backdrop-filter: blur(8px);
+  }
+  .icon-btn:active { transform: scale(.9); }
+  .icon-btn.active { background: var(--hot-pink); border-color: transparent; }
+
+  /* Bottom capture bar */
+  #bottom-bar {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    padding: 20px 24px 36px;
+    display: flex; align-items: center; justify-content: space-between;
+    background: linear-gradient(to top, rgba(0,0,0,.75) 0%, transparent 100%);
+    z-index: 10;
+  }
+
+  /* Mode selector */
+  #mode-selector {
+    display: flex; gap: 6px;
+    background: rgba(0,0,0,.4); border-radius: 100px;
+    padding: 4px; backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,.1);
+  }
+  .mode-btn {
+    padding: 7px 14px; border-radius: 100px; border: none;
+    background: transparent; color: rgba(255,255,255,.5);
+    font-size: 12px; font-weight: 600; cursor: pointer;
+    transition: all .2s; font-family: 'DM Sans', sans-serif;
+    letter-spacing: .3px;
+  }
+  .mode-btn.active {
+    background: var(--hot-pink); color: white;
+    box-shadow: 0 2px 12px rgba(255,61,127,.5);
+  }
+
+  /* Shutter */
+  #shutter-btn {
+    width: 76px; height: 76px; border-radius: 50%;
+    background: white; border: 4px solid rgba(255,255,255,.3);
+    cursor: pointer; position: relative;
+    box-shadow: 0 0 0 6px rgba(255,255,255,.15), 0 8px 24px rgba(0,0,0,.4);
+    transition: transform .15s, box-shadow .15s;
+    outline: none;
+  }
+  #shutter-btn::after {
+    content: '';
+    position: absolute; inset: 6px; border-radius: 50%;
+    background: white;
+    transition: background .15s;
+  }
+  #shutter-btn:active { transform: scale(.92); }
+  #shutter-btn.recording::after { background: var(--hot-pink); animation: pulse-record 1s infinite; }
+  @keyframes pulse-record { 0%,100%{opacity:1} 50%{opacity:.5} }
+
+  /* Strip count / strip info */
+  .strip-info {
+    text-align: right; font-size: 12px; color: rgba(255,255,255,.6);
+  }
+  .strip-info strong { color: var(--gold); font-size: 18px; display: block; font-family: 'Playfair Display', serif; }
+
+  /* ── SIDE PANEL ── */
+  #side-panel {
+    width: 80px; background: var(--mid);
+    display: flex; flex-direction: column; align-items: center;
+    padding: 16px 0; gap: 4px;
+    border-left: 1px solid var(--glass-border);
+    overflow-y: auto; overflow-x: hidden;
+  }
+  .panel-section { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; border-bottom: 1px solid var(--glass-border); }
+  .panel-label { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+  .side-btn {
+    width: 56px; height: 56px; border-radius: 14px;
+    background: var(--glass); border: 1px solid var(--glass-border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 26px; cursor: pointer;
+    transition: background .2s, transform .15s, border-color .2s;
+  }
+  .side-btn:active { transform: scale(.92); }
+  .side-btn.active { background: rgba(255,61,127,.25); border-color: var(--hot-pink); }
+  .side-btn.selected { background: linear-gradient(135deg, rgba(245,200,66,.2), rgba(255,61,127,.2)); border-color: var(--gold); }
+
+  /* ── DRAWERS ── */
+  #sticker-drawer, #frame-drawer, #filter-drawer, #strip-drawer {
+    position: absolute; bottom: 0; left: 0; right: 80px; /* leave side panel */
+    background: var(--mid);
+    border-top: 1px solid var(--glass-border);
+    border-radius: 20px 20px 0 0;
+    padding: 16px;
+    transform: translateY(100%);
+    transition: transform .35s cubic-bezier(.32,1.2,.42,1);
+    z-index: 30;
+    backdrop-filter: blur(20px);
+  }
+  #sticker-drawer.open, #frame-drawer.open, #filter-drawer.open, #strip-drawer.open {
+    transform: translateY(0);
+  }
+  .drawer-handle {
+    width: 36px; height: 4px; background: rgba(255,255,255,.2);
+    border-radius: 2px; margin: 0 auto 14px;
+  }
+  .drawer-title {
+    font-family: 'Playfair Display', serif; font-size: 18px;
+    margin-bottom: 14px; color: var(--gold);
+  }
+  .drawer-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+    gap: 10px; max-height: 200px; overflow-y: auto;
+  }
+  .drawer-item {
+    aspect-ratio: 1; border-radius: 12px;
+    background: var(--glass); border: 2px solid transparent;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 36px; cursor: pointer;
+    transition: border-color .2s, transform .15s, background .2s;
+  }
+  .drawer-item:active { transform: scale(.9); }
+  .drawer-item.selected { border-color: var(--gold); background: rgba(245,200,66,.1); }
+  .drawer-item.frame-item { font-size: 14px; text-align: center; font-weight: 600; color: var(--muted); }
+  .drawer-item.filter-item { font-size: 11px; text-align: center; font-weight: 500; flex-direction: column; gap: 4px; color: var(--muted); }
+
+  /* ── REVIEW SCREEN ── */
+  #review {
+    background: var(--deep);
+    padding: 0;
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+  #review-header {
+    padding: 24px 24px 16px;
+    display: flex; align-items: center; gap: 16px;
+    border-bottom: 1px solid var(--glass-border);
+  }
+  #review-header h2 { font-family: 'Playfair Display', serif; font-size: 24px; }
+  .back-btn {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: var(--glass); border: 1px solid var(--glass-border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; cursor: pointer;
+  }
+  #review-content {
+    flex: 1; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  #final-canvas {
+    max-width: 100%; max-height: 100%;
+    border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.6);
+    object-fit: contain;
+  }
+  #review-actions {
+    padding: 20px 24px 40px;
+    display: flex; gap: 12px; flex-wrap: wrap;
+  }
+  .action-btn {
+    flex: 1; min-width: 120px;
+    padding: 16px 20px; border-radius: 14px;
+    border: none; font-family: 'DM Sans', sans-serif;
+    font-size: 15px; font-weight: 600; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    transition: transform .15s, opacity .2s;
+  }
+  .action-btn:active { transform: scale(.96); }
+  .btn-share { background: linear-gradient(135deg, var(--hot-pink), #a0006e); color: white; box-shadow: 0 6px 24px rgba(255,61,127,.35); }
+  .btn-download { background: linear-gradient(135deg, var(--gold), #c9a200); color: #111; box-shadow: 0 6px 24px rgba(245,200,66,.3); }
+  .btn-retake { background: var(--glass); border: 1px solid var(--glass-border); color: var(--text); }
+  .btn-print { background: linear-gradient(135deg, #4A90E2, #2065c3); color: white; }
+
+  /* ── GALLERY ── */
+  #gallery-screen {
+    background: var(--deep);
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0;
+  }
+  #gallery-header {
+    padding: 24px 24px 16px;
+    display: flex; align-items: center; gap: 16px;
+    border-bottom: 1px solid var(--glass-border);
+  }
+  #gallery-header h2 { font-family: 'Playfair Display', serif; font-size: 24px; flex: 1; }
+  #gallery-grid {
+    flex: 1; overflow-y: auto;
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 3px; padding: 3px;
+    align-content: start;
+  }
+  .gallery-thumb {
+    aspect-ratio: 1; position: relative; overflow: hidden;
+    cursor: pointer; background: var(--surface);
+  }
+  .gallery-thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform .3s; }
+  .gallery-thumb:active img { transform: scale(.95); }
+  .gallery-empty {
+    grid-column: 1/-1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; padding: 60px 20px;
+    gap: 12px; color: var(--muted);
+  }
+  .gallery-empty span { font-size: 60px; }
+
+  /* ── STRIP LAYOUT ── */
+  .strip-progress {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    display: flex; gap: 8px; z-index: 15;
+  }
+  .strip-dot {
+    width: 12px; height: 12px; border-radius: 50%;
+    background: rgba(255,255,255,.3); transition: background .3s, transform .3s;
+  }
+  .strip-dot.taken { background: var(--gold); transform: scale(1.3); }
+  .strip-dot.active { background: var(--hot-pink); animation: pulse-dot .6s infinite; }
+  @keyframes pulse-dot { 0%,100%{transform:scale(1.3)} 50%{transform:scale(1.7)} }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,.15); border-radius: 2px; }
+
+  /* Toast */
+  #toast {
+    position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: rgba(0,0,0,.85); color: white; padding: 12px 22px;
+    border-radius: 100px; font-size: 14px; font-weight: 500;
+    opacity: 0; transition: opacity .3s, transform .3s; z-index: 1000;
+    backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,.1);
+    pointer-events: none; white-space: nowrap;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* No-cam message */
+  #no-cam {
+    position: absolute; inset: 0;
+    display: none; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: #000; gap: 12px; text-align: center; padding: 40px;
+  }
+  #no-cam span { font-size: 60px; }
+  #no-cam p { color: var(--muted); font-size: 14px; }
+  #no-cam.show { display: flex; }
+
+  /* Camera loading */
+  #cam-loading {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: #000; gap: 16px; color: var(--muted);
+  }
+  .spinner {
+    width: 40px; height: 40px; border-radius: 50%;
+    border: 3px solid rgba(255,255,255,.1);
+    border-top-color: var(--hot-pink);
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Torch indicator */
+  #torch-indicator {
+    position: absolute; top: 70px; right: 16px;
+    background: rgba(245,200,66,.2); border: 1px solid var(--gold);
+    color: var(--gold); font-size: 12px; font-weight: 600;
+    padding: 6px 12px; border-radius: 100px;
+    opacity: 0; transition: opacity .3s; z-index: 10;
+  }
+  #torch-indicator.show { opacity: 1; }
+
+  /* Text overlay controls */
+  #text-overlay-input {
+    position: absolute; bottom: 120px; left: 20px; right: 100px;
+    background: rgba(0,0,0,.6); border: 1px solid rgba(255,255,255,.2);
+    color: white; font-size: 16px; padding: 10px 14px;
+    border-radius: 10px; display: none; z-index: 20;
+    backdrop-filter: blur(10px); font-family: 'DM Sans', sans-serif;
+  }
+  #text-overlay-input.show { display: block; }
+
+  /* Color picker for text */
+  #text-color-bar {
+    position: absolute; bottom: 160px; left: 20px;
+    display: none; gap: 8px; z-index: 20;
+  }
+  #text-color-bar.show { display: flex; }
+  .color-swatch {
+    width: 28px; height: 28px; border-radius: 50%; cursor: pointer;
+    border: 2px solid transparent; transition: border-color .2s, transform .15s;
+  }
+  .color-swatch:active { transform: scale(.85); }
+  .color-swatch.selected { border-color: white; }
+
+  @media (orientation: portrait) {
+    #booth { flex-direction: column; }
+    #side-panel { width: 100%; height: 72px; flex-direction: row; overflow-x: auto; overflow-y: hidden; border-left: none; border-top: 1px solid var(--glass-border); padding: 0 12px; }
+    .panel-section { flex-direction: row; width: auto; border-bottom: none; border-right: 1px solid var(--glass-border); padding: 0 12px 0 0; }
+    .panel-label { display: none; }
+    #sticker-drawer, #frame-drawer, #filter-drawer, #strip-drawer { right: 0; bottom: 72px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- FLASH OVERLAY -->
+<div id="flash-overlay"></div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- ═══════════════════════════════════════ WELCOME ═══════ -->
+<div id="welcome" class="screen">
+  <div class="logo-mark">📸</div>
+  <div>
+    <div class="welcome-title">Flash &amp;<br><em>Flair</em></div>
+  </div>
+  <p class="welcome-sub">Your all-in-one photo booth experience. Frames, stickers, strips, filters, and instant sharing.</p>
+  <button class="btn-primary" onclick="startBooth()">✨ Start the Booth</button>
+  <div class="feature-pills">
+    <span class="pill">🔦 Flash Control</span>
+    <span class="pill">🎞 Photo Strips</span>
+    <span class="pill">🖼 Frames</span>
+    <span class="pill">✨ Stickers</span>
+    <span class="pill">🎨 Filters</span>
+    <span class="pill">📲 Share</span>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ BOOTH ═══════════ -->
+<div id="booth" class="screen hidden">
+  
+  <!-- Camera area -->
+  <div id="camera-wrap">
+    <div id="cam-loading"><div class="spinner"></div><span style="font-size:13px">Activating camera…</span></div>
+    <div id="no-cam"><span>📵</span><h3>Camera not available</h3><p>Please allow camera access in your browser settings and reload.</p></div>
+    <video id="video" autoplay playsinline muted></video>
+    <canvas id="canvas-preview"></canvas>
+    <div id="frame-overlay"></div>
+    <canvas id="sticker-canvas-el"></canvas>
+    <div id="torch-indicator">⚡ Flash ON</div>
+    <div id="countdown"></div>
+    <div class="strip-progress" id="strip-progress" style="display:none"></div>
+    <input id="text-overlay-input" placeholder="Type overlay text…" maxlength="50">
+    <div id="text-color-bar">
+      <div class="color-swatch selected" style="background:#ffffff" data-color="#ffffff" onclick="setTextColor(this)"></div>
+      <div class="color-swatch" style="background:#F5C842" data-color="#F5C842" onclick="setTextColor(this)"></div>
+      <div class="color-swatch" style="background:#FF3D7F" data-color="#FF3D7F" onclick="setTextColor(this)"></div>
+      <div class="color-swatch" style="background:#3DFFB2" data-color="#3DFFB2" onclick="setTextColor(this)"></div>
+      <div class="color-swatch" style="background:#000000" data-color="#000000" onclick="setTextColor(this)"></div>
+    </div>
+
+    <!-- Top bar -->
+    <div id="top-bar">
+      <button class="icon-btn" onclick="showGallery()" title="Gallery">🖼</button>
+      <div style="display:flex;gap:8px;">
+        <button class="icon-btn" id="flip-btn" onclick="flipCamera()" title="Flip camera">🔄</button>
+        <button class="icon-btn" id="torch-btn" onclick="toggleTorch()" title="Flash/Torch">⚡</button>
+        <button class="icon-btn" id="timer-btn" onclick="cycleTimer()" title="Timer">⏱</button>
+        <button class="icon-btn" id="text-btn" onclick="toggleTextOverlay()" title="Add text">T</button>
+      </div>
+    </div>
+
+    <!-- Bottom bar -->
+    <div id="bottom-bar">
+      <div id="mode-selector">
+        <button class="mode-btn active" onclick="setMode('single',this)">Single</button>
+        <button class="mode-btn" onclick="setMode('strip',this)">Strip</button>
+        <button class="mode-btn" onclick="setMode('burst',this)">Burst</button>
+        <button class="mode-btn" onclick="setMode('gif',this)">Boomerang</button>
+      </div>
+      <button id="shutter-btn" onclick="handleShutter()"></button>
+      <div class="strip-info" id="strip-info">
+        <strong id="timer-display">3s</strong>
+        <span>Timer</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Side panel -->
+  <div id="side-panel">
+    <div class="panel-section">
+      <div class="panel-label">Stickers</div>
+      <button class="side-btn" id="sticker-btn" onclick="toggleDrawer('sticker')" title="Stickers">🌟</button>
+    </div>
+    <div class="panel-section">
+      <div class="panel-label">Frame</div>
+      <button class="side-btn" id="frame-btn" onclick="toggleDrawer('frame')" title="Frames">🖼</button>
+    </div>
+    <div class="panel-section">
+      <div class="panel-label">Filter</div>
+      <button class="side-btn" id="filter-btn" onclick="toggleDrawer('filter')" title="Filters">🎨</button>
+    </div>
+    <div class="panel-section">
+      <div class="panel-label">Layout</div>
+      <button class="side-btn" id="strip-layout-btn" onclick="toggleDrawer('strip')" title="Strip Layout">🎞</button>
+    </div>
+    <div class="panel-section">
+      <div class="panel-label">Clear</div>
+      <button class="side-btn" onclick="clearStickers()" title="Clear stickers">🗑</button>
+    </div>
+  </div>
+
+  <!-- STICKER DRAWER -->
+  <div id="sticker-drawer">
+    <div class="drawer-handle"></div>
+    <div class="drawer-title">✨ Stickers & Props</div>
+    <div class="drawer-grid" id="sticker-grid"></div>
+  </div>
+
+  <!-- FRAME DRAWER -->
+  <div id="frame-drawer">
+    <div class="drawer-handle"></div>
+    <div class="drawer-title">🖼 Frames & Borders</div>
+    <div class="drawer-grid" id="frame-grid"></div>
+  </div>
+
+  <!-- FILTER DRAWER -->
+  <div id="filter-drawer">
+    <div class="drawer-handle"></div>
+    <div class="drawer-title">🎨 Filters</div>
+    <div class="drawer-grid" id="filter-grid"></div>
+  </div>
+
+  <!-- STRIP LAYOUT DRAWER -->
+  <div id="strip-drawer">
+    <div class="drawer-handle"></div>
+    <div class="drawer-title">🎞 Strip Layout</div>
+    <div class="drawer-grid" id="strip-layout-grid"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ REVIEW ═══════════ -->
+<div id="review" class="screen hidden">
+  <div id="review-header">
+    <button class="back-btn" onclick="retake()">←</button>
+    <h2>✨ Your Photo</h2>
+  </div>
+  <div id="review-content">
+    <canvas id="final-canvas"></canvas>
+  </div>
+  <div id="review-actions">
+    <button class="action-btn btn-retake" onclick="retake()">🔄 Retake</button>
+    <button class="action-btn btn-download" onclick="downloadPhoto()">⬇️ Save</button>
+    <button class="action-btn btn-share" onclick="sharePhoto()">📲 Share</button>
+    <button class="action-btn btn-print" onclick="printPhoto()">🖨 Print</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ GALLERY ═════════ -->
+<div id="gallery-screen" class="screen hidden">
+  <div id="gallery-header">
+    <button class="back-btn" onclick="showScreen('booth')">←</button>
+    <h2>📚 Gallery</h2>
+    <button class="icon-btn" onclick="clearGallery()" style="width:36px;height:36px;font-size:16px">🗑</button>
+  </div>
+  <div id="gallery-grid"></div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════════════════════
+const state = {
+  stream: null,
+  facingMode: 'environment',
+  torchOn: false,
+  torchTrack: null,
+  timerSeconds: 3,
+  timerValues: [0, 3, 5, 10],
+  mode: 'single',
+  currentFilter: 'none',
+  currentFrame: 'none',
+  stripLayout: { cols: 1, rows: 2, label: '2-Shot' },
+  stickers: [], // [{emoji, x, y, size, rot}]
+  dragSticker: null,
+  stripShots: [],
+  stripTarget: 2,
+  isCapturing: false,
+  textOverlay: '',
+  textColor: '#ffffff',
+  gallery: JSON.parse(localStorage.getItem('fbgallery') || '[]'),
+};
+
+// ══════════════════════════════════════════════════════════
+//  DATA
+// ══════════════════════════════════════════════════════════
+const STICKERS = [
+  '🥳','🎉','💫','✨','🌟','⭐','💥','🔥','💜','❤️','🧡','💛',
+  '🤩','😎','😍','🥰','😜','🤪','😂','🤣','👑','🎩','🕶️',
+  '💄','💋','🌈','🦋','🌸','🌺','🌻','🍾','🥂','🎊','🎈',
+  '🎸','🎵','🎶','💎','💍','👸','🤴','🦄','🐱','🐶','🐼',
+  '🎀','🎁','🍭','🍦','🎂','🍕','🌮','🎃','⚡','🌙','☀️','🌊',
+  '🏆','💪','✌️','🤞','🖖','👋','🙌','👏',
+];
+
+const FRAMES = [
+  { id:'none', label:'No Frame', color:'transparent', border: null },
+  { id:'gold', label:'✨ Gold', color:'#F5C842', border:'8px solid #F5C842' },
+  { id:'pink', label:'💖 Pink', color:'#FF3D7F', border:'8px solid #FF3D7F' },
+  { id:'white', label:'⬜ Classic', color:'#FFFFFF', border:'10px solid #FFFFFF' },
+  { id:'black', label:'⬛ Cinema', color:'#111', border:'10px solid #111' },
+  { id:'polaroid', label:'📷 Polaroid', color:'#fff', border: 'polaroid' },
+  { id:'neon-blue', label:'💙 Neon', color:'#00CFFF', border:'6px solid #00CFFF' },
+  { id:'rainbow', label:'🌈 Rainbow', color:'url(#rainbow)', border: 'rainbow' },
+  { id:'vintage', label:'🎞 Vintage', color:'#c8a96e', border:'12px solid #c8a96e' },
+  { id:'heart', label:'💕 Hearts', color:'#FF3D7F', border: 'heart' },
+  { id:'stars', label:'⭐ Stars', color:'#F5C842', border: 'stars' },
+  { id:'glitter', label:'💎 Glitter', color:'#B39DDB', border:'8px solid #B39DDB' },
+];
+
+const FILTERS = [
+  { id:'none', label:'Normal', css:'' },
+  { id:'vivid', label:'Vivid', css:'saturate(1.8) contrast(1.1)' },
+  { id:'warm', label:'Warm', css:'sepia(0.3) saturate(1.4) brightness(1.05)' },
+  { id:'cool', label:'Cool', css:'hue-rotate(20deg) saturate(1.2) brightness(1.05)' },
+  { id:'bw', label:'B&W', css:'grayscale(1) contrast(1.1)' },
+  { id:'fade', label:'Fade', css:'opacity(0.85) brightness(1.15) saturate(0.7)' },
+  { id:'retro', label:'Retro', css:'sepia(0.6) saturate(1.3) contrast(0.9)' },
+  { id:'drama', label:'Drama', css:'contrast(1.4) saturate(1.3) brightness(0.9)' },
+  { id:'pop', label:'Pop Art', css:'saturate(3) contrast(1.3)' },
+  { id:'lomo', label:'Lomo', css:'contrast(1.5) saturate(1.4) brightness(0.85)' },
+  { id:'sunset', label:'Sunset', css:'sepia(0.4) hue-rotate(-20deg) saturate(1.5) brightness(1.1)' },
+  { id:'mint', label:'Mint', css:'hue-rotate(120deg) saturate(0.8) brightness(1.1)' },
+  { id:'noir', label:'Noir', css:'grayscale(1) contrast(1.6) brightness(0.8)' },
+  { id:'gloom', label:'Gloom', css:'saturate(0.5) brightness(0.75) contrast(1.2)' },
+];
+
+const STRIP_LAYOUTS = [
+  { cols:1, rows:1, label:'Single' },
+  { cols:1, rows:2, label:'2-Shot' },
+  { cols:1, rows:3, label:'3-Shot' },
+  { cols:1, rows:4, label:'Classic 4' },
+  { cols:2, rows:2, label:'4-Grid' },
+  { cols:2, rows:3, label:'6-Panel' },
+];
+
+// ══════════════════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════════════════
+function populateDrawers() {
+  // Stickers
+  const sg = document.getElementById('sticker-grid');
+  STICKERS.forEach(s => {
+    const d = document.createElement('div');
+    d.className = 'drawer-item';
+    d.textContent = s;
+    d.onclick = () => addSticker(s);
+    sg.appendChild(d);
+  });
+
+  // Frames
+  const fg = document.getElementById('frame-grid');
+  FRAMES.forEach(f => {
+    const d = document.createElement('div');
+    d.className = 'drawer-item frame-item' + (f.id === 'none' ? ' selected' : '');
+    d.style.background = f.id !== 'none' ? (f.color.startsWith('#') ? f.color + '22' : '#fff2') : '#fff1';
+    d.style.borderColor = f.id !== 'none' ? (f.color.startsWith('#') ? f.color : '#888') : 'transparent';
+    d.style.borderWidth = '2px'; d.style.borderStyle = 'solid';
+    d.innerHTML = `<span style="font-size:11px;color:#ccc">${f.label}</span>`;
+    d.onclick = () => { selectFrame(f.id); document.querySelectorAll('#frame-grid .drawer-item').forEach(x=>x.classList.remove('selected')); d.classList.add('selected'); };
+    fg.appendChild(d);
+  });
+
+  // Filters
+  const flt = document.getElementById('filter-grid');
+  FILTERS.forEach(f => {
+    const d = document.createElement('div');
+    d.className = 'drawer-item filter-item' + (f.id === 'none' ? ' selected' : '');
+    d.innerHTML = `<span style="font-size:24px">🎨</span><span>${f.label}</span>`;
+    d.onclick = () => { selectFilter(f.id); document.querySelectorAll('#filter-grid .drawer-item').forEach(x=>x.classList.remove('selected')); d.classList.add('selected'); };
+    flt.appendChild(d);
+  });
+
+  // Strip layouts
+  const sl = document.getElementById('strip-layout-grid');
+  STRIP_LAYOUTS.forEach(l => {
+    const d = document.createElement('div');
+    d.className = 'drawer-item frame-item' + (l.rows===2&&l.cols===1?' selected':'');
+    d.innerHTML = `<span style="font-size:22px">${l.cols===1?'🎞':'▦'}</span><span style="font-size:11px;color:#ccc">${l.label}</span>`;
+    d.style.flexDirection='column'; d.style.gap='4px';
+    d.onclick = () => { state.stripLayout=l; state.stripTarget=l.cols*l.rows; document.querySelectorAll('#strip-layout-grid .drawer-item').forEach(x=>x.classList.remove('selected')); d.classList.add('selected'); showToast(`Layout: ${l.label}`); };
+    sl.appendChild(d);
+  });
+}
+
+// ══════════════════════════════════════════════════════════
+//  CAMERA
+// ══════════════════════════════════════════════════════════
+async function startBooth() {
+  showScreen('booth');
+  await initCamera();
+  populateDrawers();
+  initStickerCanvas();
+  updateTimerDisplay();
+}
+
+async function initCamera() {
+  document.getElementById('cam-loading').style.display = 'flex';
+  document.getElementById('video').style.display = 'none';
+  try {
+    if (state.stream) { state.stream.getTracks().forEach(t => t.stop()); }
+    state.stream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: state.facingMode,
+        width: { ideal: 1920 },
+        height: { ideal: 1080 },
+      },
+      audio: false
+    });
+    const video = document.getElementById('video');
+    video.srcObject = state.stream;
+    video.style.display = 'block';
+    document.getElementById('cam-loading').style.display = 'none';
+    state.torchTrack = state.stream.getVideoTracks()[0];
+  } catch (e) {
+    document.getElementById('cam-loading').style.display = 'none';
+    document.getElementById('no-cam').classList.add('show');
+    console.error(e);
+  }
+}
+
+async function flipCamera() {
+  state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+  state.torchOn = false;
+  document.getElementById('torch-btn').classList.remove('active');
+  document.getElementById('torch-indicator').classList.remove('show');
+  await initCamera();
+  showToast('Camera flipped');
+}
+
+async function toggleTorch() {
+  if (!state.torchTrack) return;
+  const caps = state.torchTrack.getCapabilities ? state.torchTrack.getCapabilities() : {};
+  if (!caps.torch) {
+    // Simulate flash effect (screen flash for front camera)
+    state.torchOn = !state.torchOn;
+    document.getElementById('torch-btn').classList.toggle('active', state.torchOn);
+    document.getElementById('torch-indicator').classList.toggle('show', state.torchOn);
+    document.getElementById('torch-indicator').textContent = state.torchOn ? '⚡ Flash Screen ON' : '';
+    showToast(state.torchOn ? '⚡ Screen Flash: ON' : 'Flash: OFF');
+    return;
+  }
+  state.torchOn = !state.torchOn;
+  try {
+    await state.torchTrack.applyConstraints({ advanced: [{ torch: state.torchOn }] });
+    document.getElementById('torch-btn').classList.toggle('active', state.torchOn);
+    document.getElementById('torch-indicator').textContent = state.torchOn ? '⚡ Flash ON' : '';
+    document.getElementById('torch-indicator').classList.toggle('show', state.torchOn);
+    showToast(state.torchOn ? '⚡ Flash: ON' : 'Flash: OFF');
+  } catch(e) {
+    showToast('Torch not supported on this device');
+  }
+}
+
+// ══════════════════════════════════════════════════════════
+//  TIMER
+// ══════════════════════════════════════════════════════════
+function cycleTimer() {
+  const idx = state.timerValues.indexOf(state.timerSeconds);
+  state.timerSeconds = state.timerValues[(idx + 1) % state.timerValues.length];
+  updateTimerDisplay();
+  const btn = document.getElementById('timer-btn');
+  btn.classList.toggle('active', state.timerSeconds > 0);
+  showToast(`Timer: ${state.timerSeconds === 0 ? 'Off' : state.timerSeconds + 's'}`);
+}
+
+function updateTimerDisplay() {
+  document.getElementById('timer-display').textContent = state.timerSeconds === 0 ? 'Off' : state.timerSeconds + 's';
+}
+
+// ══════════════════════════════════════════════════════════
+//  MODE
+// ══════════════════════════════════════════════════════════
+function setMode(m, el) {
+  state.mode = m;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  showToast('Mode: ' + m.charAt(0).toUpperCase() + m.slice(1));
+}
+
+// ══════════════════════════════════════════════════════════
+//  DRAWERS
+// ══════════════════════════════════════════════════════════
+let openDrawer = null;
+function toggleDrawer(name) {
+  const map = { sticker: 'sticker-drawer', frame: 'frame-drawer', filter: 'filter-drawer', strip: 'strip-drawer' };
+  const btnMap = { sticker: 'sticker-btn', frame: 'frame-btn', filter: 'filter-btn', strip: 'strip-layout-btn' };
+  if (openDrawer === name) {
+    document.getElementById(map[name]).classList.remove('open');
+    document.getElementById(btnMap[name]).classList.remove('active');
+    openDrawer = null;
+    return;
+  }
+  if (openDrawer) {
+    document.getElementById(map[openDrawer]).classList.remove('open');
+    document.getElementById(btnMap[openDrawer]).classList.remove('active');
+  }
+  document.getElementById(map[name]).classList.add('open');
+  document.getElementById(btnMap[name]).classList.add('active');
+  openDrawer = name;
+}
+
+function closeAllDrawers() {
+  ['sticker-drawer','frame-drawer','filter-drawer','strip-drawer'].forEach(id => {
+    document.getElementById(id).classList.remove('open');
+  });
+  ['sticker-btn','frame-btn','filter-btn','strip-layout-btn'].forEach(id => {
+    document.getElementById(id).classList.remove('active');
+  });
+  openDrawer = null;
+}
+
+document.addEventListener('click', (e) => {
+  const drawers = document.querySelectorAll('#sticker-drawer,#frame-drawer,#filter-drawer,#strip-drawer');
+  const sideBtns = document.querySelectorAll('.side-btn');
+  let inside = false;
+  drawers.forEach(d => { if (d.contains(e.target)) inside = true; });
+  sideBtns.forEach(b => { if (b.contains(e.target)) inside = true; });
+  if (!inside && openDrawer) closeAllDrawers();
+});
+
+// ══════════════════════════════════════════════════════════
+//  FILTERS
+// ══════════════════════════════════════════════════════════
+function selectFilter(id) {
+  state.currentFilter = id;
+  const f = FILTERS.find(x => x.id === id);
+  document.getElementById('video').style.filter = f ? f.css : '';
+  showToast('Filter: ' + f.label);
+}
+
+// ══════════════════════════════════════════════════════════
+//  FRAMES
+// ══════════════════════════════════════════════════════════
+function selectFrame(id) {
+  state.currentFrame = id;
+  const overlay = document.getElementById('frame-overlay');
+  overlay.innerHTML = '';
+
+  if (id === 'none') { showToast('Frame: None'); return; }
+
+  const frame = FRAMES.find(f => f.id === id);
+  if (!frame) return;
+
+  if (frame.border === 'polaroid') {
+    overlay.innerHTML = `
+      <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">
+        <rect x="2" y="2" width="96" height="96" fill="none" stroke="white" stroke-width="1.5" rx="1"/>
+        <rect x="3" y="3" width="94" height="80" fill="none" stroke="white" stroke-width="0.5"/>
+        <rect x="0" y="0" width="100" height="100" fill="none" stroke="white" stroke-width="4"/>
+        <rect x="0" y="82" width="100" height="18" fill="rgba(255,255,255,0.95)"/>
+        <text x="50" y="93" text-anchor="middle" font-family="'Playfair Display',serif" font-size="5" fill="#555" font-style="italic">flash &amp; flair ✨</text>
+      </svg>`;
+  } else if (frame.border === 'rainbow') {
+    overlay.innerHTML = `
+      <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">
+        <defs><linearGradient id="rbg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#FF3D7F"/>
+          <stop offset="25%" stop-color="#F5C842"/>
+          <stop offset="50%" stop-color="#3DFFB2"/>
+          <stop offset="75%" stop-color="#00CFFF"/>
+          <stop offset="100%" stop-color="#B39DDB"/>
+        </linearGradient></defs>
+        <rect x="1" y="1" width="98" height="98" fill="none" stroke="url(#rbg)" stroke-width="6" rx="2"/>
+      </svg>`;
+  } else if (frame.border === 'heart') {
+    overlay.innerHTML = `
+      <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">
+        <rect x="2" y="2" width="96" height="96" fill="none" stroke="#FF3D7F" stroke-width="5" rx="3"/>
+        <text x="5" y="7" font-size="6">💕</text><text x="88" y="7" font-size="6">💕</text>
+        <text x="5" y="98" font-size="6">💕</text><text x="88" y="98" font-size="6">💕</text>
+        <text x="46" y="7" font-size="5">💕</text>
+        <text x="46" y="99" font-size="5">💕</text>
+      </svg>`;
+  } else if (frame.border === 'stars') {
+    overlay.innerHTML = `
+      <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">
+        <rect x="2" y="2" width="96" height="96" fill="none" stroke="#F5C842" stroke-width="4" stroke-dasharray="3,2"/>
+        <text x="3" y="8" font-size="7">⭐</text><text x="88" y="8" font-size="7">⭐</text>
+        <text x="3" y="98" font-size="7">⭐</text><text x="88" y="98" font-size="7">⭐</text>
+        <text x="44" y="8" font-size="6">✨</text>
+        <text x="44" y="99" font-size="6">✨</text>
+      </svg>`;
+  } else if (frame.border && frame.border !== 'polaroid') {
+    const color = frame.color;
+    const strokeW = parseInt(frame.border) || 6;
+    overlay.innerHTML = `
+      <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">
+        <rect x="${strokeW/2}" y="${strokeW/2}" width="${100-strokeW}" height="${100-strokeW}" fill="none" stroke="${color}" stroke-width="${strokeW}" rx="${strokeW/2}"/>
+      </svg>`;
+  }
+
+  showToast('Frame: ' + frame.label);
+}
+
+// ══════════════════════════════════════════════════════════
+//  STICKERS (canvas drag/drop)
+// ══════════════════════════════════════════════════════════
+let stickerCtx;
+function initStickerCanvas() {
+  const canvas = document.getElementById('sticker-canvas-el');
+  const wrap = document.getElementById('camera-wrap');
+  canvas.width = wrap.offsetWidth;
+  canvas.height = wrap.offsetHeight;
+  stickerCtx = canvas.getContext('2d');
+  canvas.style.pointerEvents = 'auto';
+
+  // Touch drag
+  canvas.addEventListener('touchstart', onStickerTouchStart, { passive: false });
+  canvas.addEventListener('touchmove', onStickerTouchMove, { passive: false });
+  canvas.addEventListener('touchend', onStickerTouchEnd);
+
+  // Mouse drag
+  canvas.addEventListener('mousedown', onStickerMouseDown);
+  canvas.addEventListener('mousemove', onStickerMouseMove);
+  canvas.addEventListener('mouseup', () => { state.dragSticker = null; });
+
+  drawStickers();
+}
+
+function addSticker(emoji) {
+  const canvas = document.getElementById('sticker-canvas-el');
+  state.stickers.push({
+    emoji,
+    x: canvas.width * (0.3 + Math.random() * 0.4),
+    y: canvas.height * (0.3 + Math.random() * 0.4),
+    size: 60,
+    rot: (Math.random() - 0.5) * 30,
+  });
+  drawStickers();
+  showToast(emoji + ' Added!');
+}
+
+function clearStickers() {
+  state.stickers = [];
+  drawStickers();
+  showToast('Stickers cleared');
+}
+
+function drawStickers() {
+  const canvas = document.getElementById('sticker-canvas-el');
+  if (!stickerCtx) return;
+  stickerCtx.clearRect(0, 0, canvas.width, canvas.height);
+  state.stickers.forEach(s => {
+    stickerCtx.save();
+    stickerCtx.translate(s.x, s.y);
+    stickerCtx.rotate(s.rot * Math.PI / 180);
+    stickerCtx.font = `${s.size}px serif`;
+    stickerCtx.textAlign = 'center';
+    stickerCtx.textBaseline = 'middle';
+    stickerCtx.fillText(s.emoji, 0, 0);
+    stickerCtx.restore();
+  });
+  // Text overlay
+  if (state.textOverlay) {
+    const canvas2 = document.getElementById('sticker-canvas-el');
+    stickerCtx.save();
+    stickerCtx.font = 'bold 36px "Playfair Display", serif';
+    stickerCtx.textAlign = 'center';
+    stickerCtx.textBaseline = 'bottom';
+    stickerCtx.shadowColor = 'rgba(0,0,0,0.7)';
+    stickerCtx.shadowBlur = 8;
+    stickerCtx.fillStyle = state.textColor;
+    stickerCtx.fillText(state.textOverlay, canvas2.width / 2, canvas2.height - 60);
+    stickerCtx.restore();
+  }
+}
+
+function getStickerAt(x, y) {
+  for (let i = state.stickers.length - 1; i >= 0; i--) {
+    const s = state.stickers[i];
+    if (Math.hypot(x - s.x, y - s.y) < s.size * 0.6) return i;
+  }
+  return -1;
+}
+
+function onStickerTouchStart(e) {
+  e.preventDefault();
+  const touch = e.touches[0];
+  const rect = e.target.getBoundingClientRect();
+  const x = touch.clientX - rect.left, y = touch.clientY - rect.top;
+  const idx = getStickerAt(x, y);
+  state.dragSticker = idx >= 0 ? idx : null;
+}
+function onStickerTouchMove(e) {
+  e.preventDefault();
+  if (state.dragSticker === null) return;
+  const touch = e.touches[0];
+  const rect = e.target.getBoundingClientRect();
+  state.stickers[state.dragSticker].x = touch.clientX - rect.left;
+  state.stickers[state.dragSticker].y = touch.clientY - rect.top;
+  drawStickers();
+}
+function onStickerTouchEnd() { state.dragSticker = null; }
+
+function onStickerMouseDown(e) {
+  const rect = e.target.getBoundingClientRect();
+  const x = e.clientX - rect.left, y = e.clientY - rect.top;
+  const idx = getStickerAt(x, y);
+  state.dragSticker = idx >= 0 ? idx : null;
+}
+function onStickerMouseMove(e) {
+  if (state.dragSticker === null) return;
+  const rect = e.target.getBoundingClientRect();
+  state.stickers[state.dragSticker].x = e.clientX - rect.left;
+  state.stickers[state.dragSticker].y = e.clientY - rect.top;
+  drawStickers();
+}
+
+// ══════════════════════════════════════════════════════════
+//  TEXT OVERLAY
+// ══════════════════════════════════════════════════════════
+function toggleTextOverlay() {
+  const input = document.getElementById('text-overlay-input');
+  const colorBar = document.getElementById('text-color-bar');
+  const active = input.classList.toggle('show');
+  colorBar.classList.toggle('show', active);
+  document.getElementById('text-btn').classList.toggle('active', active);
+  if (active) {
+    input.focus();
+    input.addEventListener('input', () => {
+      state.textOverlay = input.value;
+      drawStickers();
+    });
+  }
+}
+
+function setTextColor(el) {
+  state.textColor = el.dataset.color;
+  document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('selected'));
+  el.classList.add('selected');
+  drawStickers();
+}
+
+// ══════════════════════════════════════════════════════════
+//  CAPTURE
+// ══════════════════════════════════════════════════════════
+async function handleShutter() {
+  if (state.isCapturing) return;
+  closeAllDrawers();
+
+  if (state.mode === 'strip' || (state.mode === 'burst' && state.stripShots.length < state.stripTarget)) {
+    await startStripCapture();
+    return;
+  }
+  if (state.mode === 'burst') {
+    await burstCapture();
+    return;
+  }
+  if (state.mode === 'gif') {
+    await boomerangCapture();
+    return;
+  }
+
+  // Single
+  await countdownAndCapture();
+}
+
+async function countdownAndCapture(skipCountdown = false) {
+  state.isCapturing = true;
+
+  if (!skipCountdown && state.timerSeconds > 0) {
+    await runCountdown(state.timerSeconds);
+  }
+
+  if (state.torchOn) await flashScreen();
+
+  const shot = captureFrame();
+  await finalizeSingle(shot);
+  state.isCapturing = false;
+}
+
+async function startStripCapture() {
+  const total = state.stripTarget;
+  state.stripShots = [];
+  state.isCapturing = true;
+
+  // Show dots
+  const prog = document.getElementById('strip-progress');
+  prog.style.display = 'flex';
+  prog.innerHTML = '';
+  for (let i = 0; i < total; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'strip-dot' + (i === 0 ? ' active' : '');
+    prog.appendChild(dot);
+  }
+
+  for (let i = 0; i < total; i++) {
+    const dots = prog.querySelectorAll('.strip-dot');
+    dots.forEach((d, j) => {
+      d.className = 'strip-dot' + (j < i ? ' taken' : j === i ? ' active' : '');
+    });
+
+    if (state.timerSeconds > 0) await runCountdown(state.timerSeconds);
+    if (state.torchOn) await flashScreen();
+    state.stripShots.push(captureFrame());
+  }
+
+  prog.style.display = 'none';
+
+  const stripCanvas = buildStrip(state.stripShots, state.stripLayout);
+  await finalizeAndShow(stripCanvas);
+  state.isCapturing = false;
+}
+
+async function burstCapture() {
+  state.isCapturing = true;
+  const shots = [];
+  for (let i = 0; i < 4; i++) {
+    if (state.torchOn) await flashScreen();
+    shots.push(captureFrame());
+    await delay(300);
+  }
+  const stripCanvas = buildStrip(shots, { cols: 2, rows: 2, label: 'Burst' });
+  await finalizeAndShow(stripCanvas);
+  state.isCapturing = false;
+}
+
+async function boomerangCapture() {
+  state.isCapturing = true;
+  showToast('📸 Capturing boomerang…');
+  const shots = [];
+  for (let i = 0; i < 6; i++) {
+    shots.push(captureFrame());
+    await delay(120);
+  }
+  // For display, show a 2x3 grid
+  const grid = [...shots, ...shots.slice(0,1)].slice(0,6);
+  const stripCanvas = buildStrip(grid, { cols: 2, rows: 3, label: 'Boomerang' });
+  await finalizeAndShow(stripCanvas);
+  state.isCapturing = false;
+}
+
+function captureFrame() {
+  const video = document.getElementById('video');
+  const wrap = document.getElementById('camera-wrap');
+  const tempCanvas = document.createElement('canvas');
+  tempCanvas.width = video.videoWidth || wrap.offsetWidth;
+  tempCanvas.height = video.videoHeight || wrap.offsetHeight;
+  const ctx = tempCanvas.getContext('2d');
+
+  // Apply filter
+  const filter = FILTERS.find(f => f.id === state.currentFilter);
+  if (filter && filter.css) ctx.filter = filter.css;
+
+  ctx.save();
+  if (state.facingMode === 'user') {
+    ctx.translate(tempCanvas.width, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.drawImage(video, 0, 0, tempCanvas.width, tempCanvas.height);
+  ctx.restore();
+  ctx.filter = 'none';
+
+  return tempCanvas;
+}
+
+function buildStrip(shots, layout) {
+  const { cols, rows } = layout;
+  const shotW = shots[0]?.width || 1080;
+  const shotH = shots[0]?.height || 720;
+  const pad = 20;
+  const labelH = cols === 1 ? 60 : 0;
+
+  const totalW = cols * shotW + (cols + 1) * pad;
+  const totalH = rows * shotH + (rows + 1) * pad + labelH;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = totalW;
+  canvas.height = totalH;
+  const ctx = canvas.getContext('2d');
+
+  // Background
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, totalW, totalH);
+
+  shots.forEach((shot, i) => {
+    if (i >= cols * rows) return;
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    const x = pad + col * (shotW + pad);
+    const y = pad + row * (shotH + pad);
+    ctx.drawImage(shot, x, y, shotW, shotH);
+  });
+
+  // Label area (classic strip style)
+  if (labelH > 0) {
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, totalH - labelH, totalW, labelH);
+    ctx.fillStyle = '#333';
+    ctx.font = `italic bold 22px 'Playfair Display', serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText('✨ Flash & Flair ✨', totalW / 2, totalH - labelH / 2 + 8);
+    ctx.font = '13px sans-serif';
+    ctx.fillStyle = '#999';
+    ctx.fillText(new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }), totalW / 2, totalH - 12);
+  }
+
+  return canvas;
+}
+
+async function finalizeSingle(shot) {
+  // Composite: shot + frame + stickers
+  const canvas = document.getElementById('final-canvas');
+  canvas.width = shot.width;
+  canvas.height = shot.height;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(shot, 0, 0);
+  compositeStickers(ctx, shot.width, shot.height);
+  compositeFrame(ctx, shot.width, shot.height);
+  saveToGallery(canvas.toDataURL('image/jpeg', 0.92));
+  showScreen('review');
+}
+
+async function finalizeAndShow(stripCanvas) {
+  const canvas = document.getElementById('final-canvas');
+  canvas.width = stripCanvas.width;
+  canvas.height = stripCanvas.height;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(stripCanvas, 0, 0);
+  // For strip, apply frame & stickers at top-level scale
+  compositeStickers(ctx, canvas.width, canvas.height);
+  compositeFrame(ctx, canvas.width, canvas.height);
+  saveToGallery(canvas.toDataURL('image/jpeg', 0.92));
+  showScreen('review');
+}
+
+function compositeStickers(ctx, w, h) {
+  const sCanvas = document.getElementById('sticker-canvas-el');
+  if (!sCanvas || state.stickers.length === 0 && !state.textOverlay) return;
+  // Scale stickers to final canvas
+  const scaleX = w / sCanvas.width;
+  const scaleY = h / sCanvas.height;
+  ctx.save();
+  ctx.scale(scaleX, scaleY);
+  ctx.drawImage(sCanvas, 0, 0);
+  ctx.restore();
+}
+
+function compositeFrame(ctx, w, h) {
+  if (state.currentFrame === 'none') return;
+  const frame = FRAMES.find(f => f.id === state.currentFrame);
+  if (!frame) return;
+
+  if (frame.border === 'polaroid') {
+    const bw = 20, bt = 20, bb = Math.round(h * 0.12);
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = bw * 2;
+    ctx.strokeRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(255,255,255,0.96)';
+    ctx.fillRect(0, h - bb, w, bb);
+    ctx.fillStyle = '#777';
+    ctx.font = `italic bold ${Math.round(bb * 0.35)}px 'Playfair Display', serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText('✨ flash & flair', w / 2, h - bb * 0.2);
+  } else if (frame.border === 'rainbow') {
+    const grd = ctx.createLinearGradient(0, 0, w, h);
+    grd.addColorStop(0, '#FF3D7F');
+    grd.addColorStop(0.25, '#F5C842');
+    grd.addColorStop(0.5, '#3DFFB2');
+    grd.addColorStop(0.75, '#00CFFF');
+    grd.addColorStop(1, '#B39DDB');
+    ctx.strokeStyle = grd;
+    ctx.lineWidth = Math.round(w * 0.025);
+    ctx.strokeRect(ctx.lineWidth / 2, ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth);
+  } else if (frame.border === 'heart') {
+    ctx.strokeStyle = '#FF3D7F';
+    ctx.lineWidth = Math.round(w * 0.025);
+    ctx.strokeRect(ctx.lineWidth / 2, ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth);
+  } else if (frame.border === 'stars') {
+    ctx.strokeStyle = '#F5C842';
+    ctx.lineWidth = Math.round(w * 0.02);
+    ctx.setLineDash([15, 8]);
+    ctx.strokeRect(ctx.lineWidth, ctx.lineWidth, w - ctx.lineWidth * 2, h - ctx.lineWidth * 2);
+    ctx.setLineDash([]);
+  } else if (frame.border && frame.color.startsWith('#')) {
+    const lw = parseInt(frame.border) || 8;
+    ctx.strokeStyle = frame.color;
+    ctx.lineWidth = lw * (w / 400);
+    ctx.strokeRect(lw / 2, lw / 2, w - lw, h - lw);
+  }
+}
+
+// ══════════════════════════════════════════════════════════
+//  COUNTDOWN & FLASH
+// ══════════════════════════════════════════════════════════
+function runCountdown(seconds) {
+  return new Promise(resolve => {
+    let n = seconds;
+    const el = document.getElementById('countdown');
+    const tick = () => {
+      if (n <= 0) { el.textContent = ''; el.classList.remove('show'); resolve(); return; }
+      el.textContent = n;
+      el.classList.remove('show');
+      void el.offsetWidth;
+      el.classList.add('show');
+      n--;
+      setTimeout(tick, 1000);
+    };
+    tick();
+  });
+}
+
+async function flashScreen() {
+  const overlay = document.getElementById('flash-overlay');
+  overlay.style.opacity = '1';
+  await delay(80);
+  overlay.style.opacity = '0';
+  await delay(150);
+  // Screen flash for front camera if torch is on
+  if (state.torchOn && state.facingMode === 'user') {
+    overlay.style.opacity = '1';
+    await delay(120);
+    overlay.style.opacity = '0';
+    await delay(100);
+  }
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ══════════════════════════════════════════════════════════
+//  GALLERY
+// ══════════════════════════════════════════════════════════
+function saveToGallery(dataUrl) {
+  state.gallery.unshift({ url: dataUrl, date: Date.now() });
+  if (state.gallery.length > 50) state.gallery = state.gallery.slice(0, 50);
+  try { localStorage.setItem('fbgallery', JSON.stringify(state.gallery)); } catch(e) {}
+}
+
+function showGallery() {
+  const grid = document.getElementById('gallery-grid');
+  grid.innerHTML = '';
+  if (state.gallery.length === 0) {
+    grid.innerHTML = '<div class="gallery-empty"><span>📷</span><p>No photos yet — start snapping!</p></div>';
+  } else {
+    state.gallery.forEach((item, i) => {
+      const div = document.createElement('div');
+      div.className = 'gallery-thumb';
+      const img = document.createElement('img');
+      img.src = item.url;
+      img.loading = 'lazy';
+      div.appendChild(img);
+      div.onclick = () => viewGalleryItem(i);
+      grid.appendChild(div);
+    });
+  }
+  showScreen('gallery-screen');
+}
+
+function viewGalleryItem(idx) {
+  const canvas = document.getElementById('final-canvas');
+  const img = new Image();
+  img.onload = () => {
+    canvas.width = img.width;
+    canvas.height = img.height;
+    canvas.getContext('2d').drawImage(img, 0, 0);
+    showScreen('review');
+  };
+  img.src = state.gallery[idx].url;
+}
+
+function clearGallery() {
+  if (!confirm('Clear all photos?')) return;
+  state.gallery = [];
+  localStorage.removeItem('fbgallery');
+  showGallery();
+  showToast('Gallery cleared');
+}
+
+// ══════════════════════════════════════════════════════════
+//  REVIEW ACTIONS
+// ══════════════════════════════════════════════════════════
+function retake() { showScreen('booth'); }
+
+function downloadPhoto() {
+  const canvas = document.getElementById('final-canvas');
+  const link = document.createElement('a');
+  link.download = `flashflair-${Date.now()}.jpg`;
+  link.href = canvas.toDataURL('image/jpeg', 0.95);
+  link.click();
+  showToast('📥 Photo saved!');
+}
+
+async function sharePhoto() {
+  const canvas = document.getElementById('final-canvas');
+  canvas.toBlob(async blob => {
+    if (navigator.share && navigator.canShare) {
+      const file = new File([blob], 'flashflair.jpg', { type: 'image/jpeg' });
+      try {
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: '✨ Flash & Flair Photo Booth', text: 'Check out my photo booth pic! 📸' });
+          showToast('Shared! ✨');
+          return;
+        }
+      } catch(e) { if (e.name !== 'AbortError') console.error(e); }
+    }
+    // Fallback: download
+    downloadPhoto();
+    showToast('📲 Sharing not supported — saved instead!');
+  }, 'image/jpeg', 0.95);
+}
+
+function printPhoto() {
+  const canvas = document.getElementById('final-canvas');
+  const win = window.open('', '_blank');
+  win.document.write(`
+    <html><head><title>Print Photo</title>
+    <style>body{margin:0;display:flex;justify-content:center;align-items:center;min-height:100vh;background:#fff}
+    img{max-width:100%;max-height:100vh;object-fit:contain}
+    @media print{body{margin:0}img{width:100%;height:auto}}</style></head>
+    <body><img src="${canvas.toDataURL('image/jpeg', 0.95)}" onload="window.print()"></body></html>
+  `);
+  win.document.close();
+  showToast('🖨 Opening print dialog…');
+}
+
+// ══════════════════════════════════════════════════════════
+//  SCREENS
+// ══════════════════════════════════════════════════════════
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => {
+    s.classList.toggle('hidden', s.id !== id);
+  });
+  if (id === 'booth') {
+    closeAllDrawers();
+    setTimeout(resizeStickerCanvas, 100);
+  }
+}
+
+function resizeStickerCanvas() {
+  const canvas = document.getElementById('sticker-canvas-el');
+  const wrap = document.getElementById('camera-wrap');
+  if (!canvas || !wrap) return;
+  canvas.width = wrap.offsetWidth;
+  canvas.height = wrap.offsetHeight;
+  drawStickers();
+}
+
+window.addEventListener('resize', resizeStickerCanvas);
+
+// ══════════════════════════════════════════════════════════
+//  TOAST
+// ══════════════════════════════════════════════════════════
+let toastTimer;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+// ══════════════════════════════════════════════════════════
+//  PREVENT SCROLL
+// ══════════════════════════════════════════════════════════
+document.addEventListener('touchmove', e => { if (e.touches.length === 1) e.preventDefault(); }, { passive: false });
+
+// Wake lock (keep screen on)
+async function requestWakeLock() {
+  try {
+    if ('wakeLock' in navigator) {
+      await navigator.wakeLock.request('screen');
+    }
+  } catch(e) {}
+}
+requestWakeLock();
+</script>
+</body>
+</html>
